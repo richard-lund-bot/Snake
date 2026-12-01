@@ -296,7 +296,7 @@ canvas {
   color: var(--ink);
 }
 
-/* 正文内 ZOOOP 链接：容器是 pointer-events:none，链接需单独开启可点 */
+/* Links inside body copy: the container is pointer-events:none, so links opt back in */
 .about-link {
   pointer-events: auto;
   color: inherit;
@@ -322,8 +322,9 @@ canvas {
 /* ---------- 右上角中英切换 ---------- */
 .lang-toggle {
   position: fixed;
-  top: 16px;
-  right: 18px;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 110;
   min-width: 52px;
   padding: 7px 16px;
@@ -390,7 +391,7 @@ canvas {
 }
 
 .tl-entry:last-child {
-  /* 末条（zooop）尾部空间：与 .resume 底部 padding 合计约 70vh，
+  /* 末条尾部空间：与 .resume 底部 padding 合计约 70vh，
      使滚到底时末条顶部正好停在视口 30vh（NODE_LINE）处、动画走满第 250 帧 */
   padding-bottom: 38vh;
 }
@@ -544,30 +545,6 @@ canvas {
   border-color: rgba(244, 241, 234, 0.4);
   background: rgba(244, 241, 234, 0.06);
   transform: translateY(-2px);
-}
-
-/* ZOOOP 动态 logo */
-.zooop-logo-link {
-  pointer-events: auto;
-  display: inline-flex;
-  color: var(--ink);
-  transition: color 0.2s ease;
-}
-
-.zooop-logo-link:hover {
-  color: #ffd9b3;
-}
-
-.zooop-logo {
-  display: block;
-  height: 20.8px;
-  width: auto;
-}
-
-/* 中文履历：行距放宽一点更耐读 */
-.resume[lang='zh'] .tl-points li,
-.resume[lang='zh'] .tl-role {
-  line-height: 1.75;
 }
 
 /* ---------- 顶部署名小字 ---------- */
@@ -1530,4 +1507,20 @@ canvas {
   .wk-line-tag {
     font-size: 11.5px;
   }
+}
+
+/* ---------- Footer credit (required by the upstream licence notice) ---------- */
+.site-credit {
+  position: relative;
+  z-index: 12;
+  padding: 18px 16px 22px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: rgba(244, 241, 234, 0.55);
+  background: #0c1018;
+}
+.site-credit a {
+  color: rgba(244, 241, 234, 0.85);
+  text-underline-offset: 3px;
 }

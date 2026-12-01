@@ -6,7 +6,7 @@ import { useProgress } from '@react-three/drei'
 // 纯动态 UI：随真实进度填充的旋转圆环，无文字。
 // 用 CSS 过渡 + setTimeout 控制淡出/卸载（不依赖 rAF，后台/离屏也可靠）。
 export default function LoadingScreen() {
-  const { progress } = useProgress()
+  const { progress, total } = useProgress()
   // reached：进度是否到过 100%（单向 false→true，避免分批加载的抖动）
   const [reached, setReached] = useState(false)
   const [hiding, setHiding] = useState(false) // 开始淡出
@@ -18,6 +18,15 @@ export default function LoadingScreen() {
   useEffect(() => {
     if (progress >= 100) setReached(true)
   }, [progress])
+
+  // The scene is procedural: with no files to load, progress never moves, so
+  // dismiss the mask shortly after mount if nothing was queued.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (total === 0) setReached(true)
+    }, 600)
+    return () => clearTimeout(t)
+  }, [total])
 
   // 到过 100% 后：停留片刻 → 淡出 → 卸载（一次性，锁定不受后续进度变化影响）
   useEffect(() => {

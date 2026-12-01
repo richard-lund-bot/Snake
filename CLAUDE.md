@@ -1,89 +1,82 @@
 # CLAUDE.md
 
-Conventions for **AI coding assistants** (Claude Code / Cursor / Copilot, etc.) working in this repo. This is a **scroll-driven personal 3D résumé** built on **React Three Fiber + TypeScript**: a fixed 3D background (a character model that reacts to scroll) plus scrollable HTML content in front (About → résumé → works). `README.md` explains the concept and usage for humans; this file adds the collaboration gotchas without repeating it.
+Conventions for AI coding assistants working in this repo: **Richard Lund Winther's
+scroll-driven 3D résumé**, built on React Three Fiber + TypeScript. A fixed 3D
+background (a procedural three.js island with a figure of the owner) sits behind
+scrollable HTML content (About → résumé timeline → projects).
 
-## Repo layout (read this first)
+The app code started as a fork of [dayinji/sen-3d-resume](https://github.com/dayinji/sen-3d-resume)
+(MIT, snapshot `c9a9fe3`), following NextWork's "Build a 3D Resume Site" guide. All
+of Sen Zheng's personal content (model, résumé, works, logos, images) has been
+removed. Keep `LICENSE` and `NOTICE`, and keep the footer credit "Original 3D résumé
+code by Sen Zheng" linking to https://about.senbuzy.com.
 
-The repo has three parts:
+## Repo layout
 
-- **[`web/`](web)** — the front-end app (every code convention in this file lives here).
-- **[`blender/`](blender)** — the 3D scene source `sen.blend` (character + camera animation + focus-anchor empties). The source you edit before exporting the glb.
-- **[`tutor/`](tutor)** — fork-it-yourself tutorials for users (deployment, stickers, …; more coming).
-
-**Every code / asset path below is relative to `web/`** (e.g. `src/App.tsx` means `web/src/App.tsx`), and npm commands run inside `web/`; docs like `LICENSE` / `NOTICE` / `CLAUDE.md` sit at the repo root.
+- **[`web/`](web)** — the front-end app. Every code path below is relative to `web/`,
+  and npm commands run inside `web/`.
+- **[`tutor/`](tutor)** — upstream's tutorials (Chinese), kept for reference.
+- `web/public/arcade/` — the LO-FI Arcade this repo used to hold (one self-contained
+  `index.html`), kept as a static page and linked from the projects section.
 
 ## Commands
 
 ```bash
-cd web             # all front-end commands run inside web/
+cd web
 npm install
-npm run dev        # dev server at http://localhost:5173 (vite)
+npm run dev        # http://localhost:5173
 npm run build      # type-check + bundle to dist/
-npm run preview    # preview the build output
-npm run typecheck  # type-check only (tsc -b)
-npm run lint       # ESLint (lightweight; `any` in the scene is allowed)
+npm run typecheck  # tsc -b
+npm run lint       # ESLint (lightweight; `any` is allowed in scene code)
 ```
 
-No tests. Linting is `npm run lint` (lightweight ESLint, `no-explicit-any` disabled to fit the scene code), type-checking is `npm run typecheck`; after editing, verify visually in the browser via `npm run dev`.
+No tests. After editing, check `npm run typecheck` and look at the result in a real
+browser — the 3D look can't be judged from code alone.
 
 ## Architecture
 
-- **Pure front-end SPA**: `index.html` → `src/main.tsx` → `src/App.tsx` (one fixed `<Canvas>` 3D background + a scrollable HTML overlay). No backend, no router.
-- **3D background**: `src/scene/Scene.tsx` — loads `public/models/me.glb` and, using the glb's own camera animation, wipes through it in 5 scroll-driven segments, layering auto-focus depth-of-field and eye-follows-cursor on top. Lighting comes from `src/scene/Env.tsx` (`public/textures/env.hdr` as IBL).
-- **Scroll content**: `Hero` in `App.tsx` (About copy lives in `COPY`) → `src/ui/Resume.tsx` (résumé timeline) → `src/ui/Works.tsx` (works gallery + detail modal).
-- **Overlays**: `LoadingScreen` (masks the screen until the model finishes loading), `NoiseOverlay` (film grain), scroll-darken / frosted right rail / hero decorative frame (all in `App.tsx`).
-- **Global state**: `src/store.ts` (zustand, lightweight).
+- `index.html` → `src/main.tsx` → `src/App.tsx`: one fixed `<Canvas>` plus the scrollable
+  HTML overlay. No backend, no router.
+- **3D scene** (`src/scene/`) — everything is procedural three.js; no model or texture files.
+  - `Scene.tsx` — sky gradient, lights, the scroll-driven camera rig and post-processing
+    (DepthOfField → Bloom → SMAA).
+  - `World.tsx` — the island: pitch, ring road, the truck that follows the scroll, trees,
+    clouds, and one "station" per résumé entry.
+  - `Character.tsx` — the figure of the owner, built from primitives. Its appearance is the
+    `look` object at the top (hair, glasses, sweater, …); head and eyes follow the cursor.
+  - `layout.ts` — where the stations sit; `parts.tsx` — `Box`/`Cyl`/`Ball`/`Cone` helpers
+    with cached flat-shaded materials.
+- **Content** — `App.tsx` (`COPY`: About text and first-screen labels), `src/ui/Resume.tsx`
+  (timeline), `src/data/works.ts` (projects; optional long-form details as
+  `src/content/works/<slug>.md`, see `src/data/workDocs.ts`).
+- **Languages** — Norwegian (`nb`, default) and English (`en`), see `src/i18n.ts`. Every
+  piece of copy exists in both; change both when editing text.
+- `LoadingScreen`, `NoiseOverlay` and the scrims / frosted rail in `App.tsx` are overlays.
 
-## TypeScript conventions
+## Camera stops (keep these in step)
 
-This project is TypeScript (`strict` on). `App` / `ui` / `data` / `store` are fully typed (data shapes and component props are annotated); the imperative Three.js code in `Scene.tsx` (the `traverse` callback, glb camera / eye objects, DOM refs, etc.) is loosened with a few `any`s — follow that style, don't hard-type the 3D internals just to eliminate `any`. Make sure `npm run typecheck` passes after edits.
+Scroll position maps to a "frame": `0` = hero, `50·k` = résumé entry `k`, last frame =
+projects. Each has a plain camera keyframe in `KEYS` at the top of `Scene.tsx`.
 
-## Scene parameters (look here to change the look)
+Adding or removing a résumé entry means changing **all three** together:
+`FOCUS_POINTS` in `src/data/focusPoints.ts`, the entries in `src/ui/Resume.tsx` (both
+languages), and `STATION_AZ` in `src/scene/layout.ts` + the `STATIONS` list in `World.tsx`.
 
-Every tunable in the scene (lights, camera, depth-of-field, Bloom, character position, background gradient, etc.) is a **plain constant** at the top of the relevant component in `Scene.tsx` (e.g. `const cam = { damping: 0.1, ... }`, `const top = '#6f906f'`). To change the default look, edit those constant values directly — there is no tweak panel or extra config file.
+## Conventions
 
-## Works content system (look here to change content)
+- TypeScript `strict`. Data and UI are fully typed; imperative three.js code may use `any`.
+- Tunables (lights, camera, blur, colours) are plain constants at the top of the component
+  that uses them — edit those; there is no tweak panel or config file.
+- `base: './'` in `vite.config.ts`: the build works from any sub-path; join public assets
+  with `import.meta.env.BASE_URL`.
+- The résumé text comes from the owner's CV (March 2024). Don't invent facts about the
+  owner — ask. Don't publish phone number, address, birth date or references.
+- Never commit the owner's photos, API tokens or `.env` files.
 
-- **List**: `src/data/works.ts` — section / work titles, meta, tags, external links, and cover mapping (`SECTION_COVERS`). Pure data; `Works.tsx` only renders it.
-- **Detail**: one `src/content/works/<slug>.md` per work (frontmatter + markdown, spec in `src/data/workDocs.ts`), linked via the `slug` on each item in works.ts.
-  - **This repo ships without concrete work details**: `content/works/` has only an `example.md` template (its slug matches no work, so it never renders); opening a detail falls back to a **shared placeholder** (intro text + image/video placeholder + empty jump button, copy in `works.ts`'s `detailPlaceholder / phImageLabel / phButtonLabel`). Drop in a `<slug>.md` following `example.md` to render a full detail.
-- **Media**: put images / videos in `public/works/<slug>/` and reference them from the md with `/works/...` absolute paths. `public/works/` is gitignored by default (only the 4 section `covers/` are kept), see `.gitignore`.
+## Deploy
 
-## Rendering pipeline notes
-
-- Post-processing is in `Scene.tsx`'s `<EffectComposer>`: order is DepthOfField → Bloom → SMAA; mind the order when changing effects, it affects compositing.
-- Shadows: the `App.tsx` Canvas uses `shadows={PCFShadowMap}`, the character has `castShadow / receiveShadow`; camera motion is driven mainly by me.glb's glb animation + scroll.
-- `base: './'` (`vite.config.ts`): output uses relative paths, deployable to any subdirectory; at runtime public assets are joined with `import.meta.env.BASE_URL`.
-
-## Making it yours after a fork
-
-- Swap the 3D character: replace `public/models/me.glb` (its source is `blender/sen.blend` at the repo root — edit it in Blender and export the glb), or rewrite `Scene.tsx` to use your own scene. The code looks these up in the glb **by object name**; whatever is missing, that feature breaks:
-  - **Camera + camera-animation clip named `CameraAction`** — the scroll-driven camera path (played by wiping frame-by-frame through `useGLTF`'s `animations`). Its total frame count is read at runtime (24fps), not hardcoded.
-  - **`focus-start`** (or `focus-0`) — the hero's starting focus anchor (an empty); both names are accepted.
-  - **The timeline focus anchors** (empties) — one per résumé entry, listed in order in **`src/data/focusPoints.ts`** (`FOCUS_POINTS`, the single source of truth shared by `Scene.tsx` and `Resume.tsx`). The count is dynamic: change the list + `Resume.tsx`'s entries together and everything (node count, frame ranges) adapts. This repo ships `focus-1 / focus-2 / focus-3 / focus-4 / focus-5` (the hero anchor uses `focus-0`).
-  - **`focus-works`** — the works-section focus anchor (an empty); optional — if absent, the works section reuses the last timeline anchor.
-  - **A mesh whose name contains `eye`** — the eyes, used for eye-follows-cursor.
-  - (Note: wind sway was removed, so a mesh named `man` is no longer needed.)
-  - **Camera frame convention** (for authoring the `CameraAction` clip): frame `0` = hero (`focus-start`); frame `50·k` = the k-th timeline node; the **last frame** = works (`focus-works`). So each node is 50 frames apart, and the tail from the last node to the last frame is the works segment (any length).
-- Edit the résumé in `src/ui/Resume.tsx`; works in `src/data/works.ts` + `src/content/works/*.md`; About in `App.tsx`'s `COPY`.
-- Personal content / assets / the character model are copyright of the original author and **not covered by MIT** (see `NOTICE`) — after forking, be sure to replace them with your own.
-
-## This repo (richard-lund-bot/Snake) — status and deploy
-
-This repo used to hold the LO-FI Arcade (a single `index.html`; still in git
-history). It was replaced by a snapshot of
-[dayinji/sen-3d-resume](https://github.com/dayinji/sen-3d-resume) at `c9a9fe3`,
-following NextWork's "Build a 3D Resume Site" guide. `blender/sen.blend` was left
-out on purpose (large, rights-reserved, not needed to run the site), so mentions
-of it above refer to upstream.
-
-- **Not rights-clean yet.** Until the owner's own model, résumé, works, logos and
-  links are in, the site still shows Sen Zheng's personal content, which `NOTICE`
-  excludes from MIT. Don't merge to `main` or publish it in that state. Keep
-  `LICENSE` and `NOTICE`, and add the footer credit "Original 3D résumé code by
-  Sen Zheng" linking to https://about.senbuzy.com.
-- **Deploy.** `.github/workflows/deploy.yml` builds `web/` and publishes on every
-  push to `main`. It needs the repo's Pages source set to **GitHub Actions**
-  (Settings → Pages). The arcade's old publish branch
-  (`claude/magical-dirac-f2c9f1`) is obsolete once that is switched.
-- Never commit the owner's photo, API tokens or `.env` files.
+`.github/workflows/deploy.yml` builds `web/` and publishes to GitHub Pages on every push
+to `main`. It needs the repo's Pages source set to **GitHub Actions** (Settings → Pages).
+The old arcade publish branch (`claude/magical-dirac-f2c9f1`) is obsolete once that is
+switched. The owner tests on the live site, so say clearly whether a change has reached
+`main` or only the working branch.

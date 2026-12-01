@@ -1,4 +1,4 @@
-import { Suspense, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { motion, useScroll, useTransform, type MotionValue } from 'framer-motion'
 import * as THREE from 'three'
@@ -8,6 +8,7 @@ import Resume from './ui/Resume'
 import Works from './ui/Works'
 import LoadingScreen from './ui/LoadingScreen'
 import { useStore } from './store'
+import { DEFAULT_LANG, type Lang } from './i18n'
 
 function Backdrop() {
   // 点击空白处收起详情
@@ -20,20 +21,49 @@ function Backdrop() {
   )
 }
 
-type Lang = 'en' | 'zh'
-
-const COPY = {
-  en: {
-    title: 'About Sen',
+// About copy + the small labels around the first screen, per language.
+const COPY: Record<
+  Lang,
+  {
+    title: string
+    paragraphs: string[]
+    scroll: string
+    role: string
+    year: string
+    tags: string
+    place: string
+    credit: string
+    switchTo: string
+    switchLabel: string
+  }
+> = {
+  nb: {
+    title: 'Hei, jeg er Richard',
     paragraphs: [
-      "I'm Sen — a creative technologist living where code meets art. I spend my days around coding, creativity, playful interaction & design, and CG work. I love studying and combining skills across different fields — to create, and to explore more possibilities.",
+      'Siviløkonom og Supply Chain Specialist fra Drammen. Jeg trives best der logistikk møter mennesker: å få varer for millioner frem til riktig tid – og sørge for at kunden har en god opplevelse underveis. Utenfor jobb finner du meg på fotballbanen, i et klubbregnskap eller i gang med å utforske hva KI kan gjøre for arbeidshverdagen.',
     ],
+    scroll: 'SCROLL',
+    role: 'Supply Chain Specialist',
+    year: 'CV — 2026',
+    tags: 'Logistikk · Kunde · Teknologi',
+    place: 'Drammen, Norge',
+    credit: 'Original 3D-CV-kode av',
+    switchTo: 'EN',
+    switchLabel: 'Switch to English',
   },
-  zh: {
-    title: 'About Sen',
+  en: {
+    title: 'Hi, I’m Richard',
     paragraphs: [
-      '我是 Sen——一个游走在代码与艺术之间的创意技术人。我常年和 Coding、创意、有趣的交互 & 设计、CG 创作等打交道，喜欢研究并组合不同领域的技能，来创造并探索更多可能性。',
+      'Business graduate (MSc) and Supply Chain Specialist from Drammen, Norway. I’m at my best where logistics meets people: getting goods worth millions delivered on time — and making sure the customer has a good experience along the way. Off the clock you’ll find me on the football pitch, in a club’s accounts, or exploring what AI can do for everyday work.',
     ],
+    scroll: 'SCROLL',
+    role: 'Supply Chain Specialist',
+    year: 'Résumé — 2026',
+    tags: 'Logistics · Customers · Technology',
+    place: 'Drammen, Norway',
+    credit: 'Original 3D résumé code by',
+    switchTo: 'NO',
+    switchLabel: 'Bytt til norsk',
   },
 }
 
@@ -74,7 +104,7 @@ function Hero({ lang, cueOpacity }: { lang: Lang; cueOpacity: MotionValue<number
         </div>
       </motion.div>
       <motion.div className="scroll-cue" style={{ opacity: cueOpacity }} aria-hidden="true">
-        <span className="scroll-cue-label">{lang === 'en' ? 'SCROLL' : '向下滚动'}</span>
+        <span className="scroll-cue-label">{COPY[lang].scroll}</span>
         <span className="scroll-cue-track">
           <span className="scroll-cue-dot" />
         </span>
@@ -85,14 +115,18 @@ function Hero({ lang, cueOpacity }: { lang: Lang; cueOpacity: MotionValue<number
 
 function LangToggle({ lang, onToggle }: { lang: Lang; onToggle: () => void }) {
   return (
-    <button className="lang-toggle" onClick={onToggle} aria-label="切换语言 / Switch language">
-      {lang === 'en' ? '中文' : 'EN'}
+    <button className="lang-toggle" onClick={onToggle} aria-label={COPY[lang].switchLabel}>
+      {COPY[lang].switchTo}
     </button>
   )
 }
 
 export default function App() {
-  const [lang, setLang] = useState<Lang>('en')
+  const [lang, setLang] = useState<Lang>(DEFAULT_LANG)
+  const copy = COPY[lang]
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
   const { scrollY } = useScroll()
   // 作品区蒙层：以作品区顶部从视口底进入到视口中部的进度，驱动 3D 渐暗 + 模糊
   const worksRef = useRef(null)
@@ -159,8 +193,7 @@ export default function App() {
         aria-hidden="true"
       /> */}
 
-      {/* 中英切换暂时隐藏，默认中文 */}
-      {/* <LangToggle lang={lang} onToggle={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))} /> */}
+      <LangToggle lang={lang} onToggle={() => setLang((l) => (l === 'en' ? 'nb' : 'en'))} />
 
       {/* 首屏装饰：发丝内框 + 四角定位标 + 角标元数据（随滚动淡出） */}
       <motion.div className="hero-chrome" style={{ opacity: heroChromeOpacity }} aria-hidden="true">
@@ -170,12 +203,12 @@ export default function App() {
         <span className="hero-mark bl">+</span>
         <span className="hero-mark br">+</span>
         <div className="hero-meta hm-tl">
-          <span className="hm-name">Sen Zheng 郑越升</span>
-          <span>Creative Technologist</span>
+          <span className="hm-name">Richard Lund Winther</span>
+          <span>{copy.role}</span>
         </div>
-        <div className="hero-meta hm-tr">Portfolio — 2026</div>
-        <div className="hero-meta hm-bl">Code · Art · Play</div>
-        <div className="hero-meta hm-right">Based in Shenzhen</div>
+        <div className="hero-meta hm-tr">{copy.year}</div>
+        <div className="hero-meta hm-bl">{copy.tags}</div>
+        <div className="hero-meta hm-right">{copy.place}</div>
       </motion.div>
 
       {/* 全屏胶片噪点蒙层（multiply 混合） */}
@@ -186,6 +219,13 @@ export default function App() {
         <Hero lang={lang} cueOpacity={cueOpacity} />
         <Resume lang={lang} />
         <Works lang={lang} innerRef={worksRef} />
+        {/* Required credit for the open-source code this site is built on (see NOTICE) */}
+        <footer className="site-credit">
+          {copy.credit}{' '}
+          <a href="https://about.senbuzy.com" target="_blank" rel="noopener noreferrer">
+            Sen Zheng
+          </a>
+        </footer>
       </main>
     </>
   )
